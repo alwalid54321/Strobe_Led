@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Strobe LED Wall</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="ui-container">
+        <h1>Strobe LED Wall</h1>
+        <div class="controls">
+            <div class="control-group">
+                <label for="audio-upload">Upload Audio</label>
+                <input type="file" id="audio-upload" accept="audio/*">
+            </div>
+            <div class="control-group">
+                <label>Audio Source</label>
+                <div style="display: flex; gap: 8px;">
+                    <button id="mic-btn" style="flex: 1; padding: 10px; font-size: 0.8rem;">Microphone</button>
+                    <button id="sys-audio-btn" style="flex: 1; padding: 10px; font-size: 0.8rem;">System Audio</button>
+                </div>
+            </div>
+            <div class="control-group">
+                <label for="sensitivity">Sensitivity</label>
+                <input type="range" id="sensitivity" min="0" max="255" value="150">
+            </div>
+            <div class="control-group">
+                <label for="grid-size">Grid Size</label>
+                <input type="range" id="grid-size" min="10" max="100" value="40">
+            </div>
+            <div class="control-group">
+                <label for="theme">Color Theme</label>
+                <select id="theme">
+                    <option value="rainbow">Rainbow</option>
+                    <option value="neon-blue">Neon Blue</option>
+                    <option value="cyberpunk">Cyberpunk</option>
+                    <option value="fire">Fire</option>
+                </select>
+            </div>
+        </div>
+        <audio id="audio-player" controls></audio>
+    </div>
+    
+    <div id="led-wall"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>

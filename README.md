@@ -1,45 +1,62 @@
-# Dynamic Strobe LED Wall
+# Dynamic Strobe LED Wall — Advanced Audio Visualizer
 
-A high-performance, dynamic LED wall visualizer built with vanilla HTML, CSS, and JavaScript. The app uses the **Web Audio API** to analyze audio frequencies in real-time and map them to a responsive, neon-styled CSS Grid.
+A high-performance, canvas-based audio visualizer with **6 stunning visualization modes**, real-time beat/BPM detection, particle physics, and a premium glassmorphism control panel. Built with vanilla HTML, CSS, and JavaScript — zero dependencies.
 
-## Features
+![Strobe LED Wall](https://img.shields.io/badge/Visualizer-Audio_Reactive-00ffcc?style=for-the-badge)
 
-- **Real-time Audio Visualization**: Watch your music come alive on a digital LED wall.
-- **Multiple Audio Sources**:
-  - **Upload Audio File**: Select any local audio file (MP3, WAV) to play and visualize.
-  - **Microphone Input**: Reacts to your voice or ambient music playing nearby.
-  - **System/Tab Audio**: Capture audio directly from your browser tabs (e.g., a YouTube video) or system audio (via screen share dialog).
-- **Customizable UI**:
-  - **Sensitivity**: Adjust how intensely the LEDs react, especially for strobe effects on bass hits.
-  - **Grid Size**: Dynamically change the resolution of the LED wall to fit your aesthetic.
-  - **Themes**: Multiple glowing color palettes to choose from (Rainbow, Neon Blue, Cyberpunk, Fire).
-- **Glassmorphism Aesthetic**: Sleek, modern control panel floating over a deep, dark background.
+## ✨ Features
 
-## How to Run Locally
+### 🎨 6 Visualization Modes
+| Mode | Description |
+|------|-------------|
+| **LED Grid** | Classic strobe LED wall with frequency-mapped cells |
+| **Spectrum Bars** | Vertical bars with mirror mode support |
+| **Radial Circle** | Circular spectrum with pulsing core |
+| **Waveform** | Real-time audio waveform with glow trails |
+| **Particles** | Physics-based particle system that bursts on beats |
+| **DNA Helix** | Double-helix strand animated by frequency data |
 
-You can serve this project using any local web server. For example, using Node.js:
+### 🎵 Audio Input
+- **File Upload** — drag & drop or click to upload any audio file
+- **Microphone** — captures ambient audio with echo/noise cancellation disabled for raw input
 
-1. Install `serve` globally (if you haven't):
-   ```bash
-   npm install -g serve
-   ```
-2. Run the server in this directory:
-   ```bash
-   npx serve -p 3000
-   ```
-3. Open [http://localhost:3000](http://localhost:3000) in your browser.
+### 🎛️ Controls
+- **Sensitivity** — how intensely the visualizer reacts
+- **Smoothing** — fluid motion vs. snappy response
+- **Glow Intensity** — neon glow and bloom strength
+- **Mirror Mode** — symmetric visualization
+- **Bass Strobe Flash** — white flash overlay on bass hits
 
-## Usage Guide
+### 🎹 6 Color Themes
+Rainbow · Neon Cyan · Cyberpunk · Fire · Aurora Borealis · Deep Ocean
 
-1. **System Audio (YouTube, Spotify, etc.)**: 
-   - Click "System Audio".
-   - In the browser dialog that appears, select the Chrome Tab or Window you are playing audio from.
-   - **Crucial step**: Make sure you toggle the "Share audio" switch ON in the dialog prompt.
-2. **Microphone**: Click the microphone button and grant the browser permission to access your mic.
-3. **Audio File**: Click the file upload button to pick a local music file.
+### 📊 Real-time Stats
+- **BPM Detection** — estimates tempo from beat intervals
+- **FPS Counter** — monitors rendering performance
 
-## Technologies Used
+### ⌨️ Keyboard Shortcuts
+| Key | Action |
+|-----|--------|
+| `F` | Toggle fullscreen |
+| `H` | Hide/show control panel |
+| `M` | Toggle microphone |
+| `1-6` | Switch visualization mode |
 
-- Vanilla HTML5
-- CSS3 (Variables, Grid, Flexbox, Animations, Drop-shadows)
-- JavaScript (Web Audio API, `requestAnimationFrame`, `getUserMedia`, `getDisplayMedia`)
+## 🚀 How to Run
+
+```bash
+npx serve -p 3000
+```
+
+Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+## 💡 Tips
+- For **YouTube / Spotify reactivity**: click Microphone and play audio through your speakers — the mic will pick it up naturally
+- Use **low smoothing** for EDM/electronic music and **high smoothing** for ambient/chill tracks
+- **Drag and drop** an audio file directly onto the page to load it instantly
+
+## 🛠️ Tech Stack
+- HTML5 Canvas API (2D rendering)
+- Web Audio API (AnalyserNode, frequency/time-domain analysis)
+- Vanilla CSS3 (glassmorphism, custom range sliders, toggle switches)
+- Zero dependencies

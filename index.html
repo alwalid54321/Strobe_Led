@@ -3,47 +3,126 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dynamic Strobe LED Wall</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <title>Strobe LED Wall — Advanced Audio Visualizer</title>
+    <meta name="description" content="A dynamic, multi-mode audio visualizer with strobe LED wall, spectrum bars, radial circles, waveforms, particles, and DNA helix modes.">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+    <!-- Drop Zone Overlay -->
+    <div id="drop-overlay">
+        <div class="drop-content">
+            <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <p>Drop your audio file here</p>
+        </div>
+    </div>
+
+    <!-- Stats HUD -->
+    <div id="stats-hud">
+        <span id="bpm-display">— BPM</span>
+        <span id="fps-display">60 FPS</span>
+    </div>
+
+    <!-- Control Panel -->
     <div id="ui-container">
-        <h1>Strobe LED Wall</h1>
-        <div class="controls">
-            <div class="control-group">
-                <label for="audio-upload">Upload Audio</label>
-                <input type="file" id="audio-upload" accept="audio/*">
-            </div>
+        <div class="panel-header">
+            <h1>Strobe LED Wall</h1>
+            <button id="toggle-panel" class="icon-btn" title="Collapse Panel">▼</button>
+        </div>
+
+        <div id="panel-body">
+            <!-- Audio Source -->
             <div class="control-group">
                 <label>Audio Source</label>
-                <div style="display: flex; gap: 8px;">
-                    <button id="mic-btn" style="flex: 1; padding: 10px; font-size: 0.8rem;">Microphone</button>
-                    <button id="sys-audio-btn" style="flex: 1; padding: 10px; font-size: 0.8rem;">System Audio</button>
+                <div class="btn-row">
+                    <label for="audio-upload" class="file-btn" id="upload-label">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        Upload File
+                    </label>
+                    <input type="file" id="audio-upload" accept="audio/*" hidden>
+                    <button id="mic-btn">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                        Microphone
+                    </button>
                 </div>
             </div>
+
+            <!-- Visualization Mode -->
             <div class="control-group">
-                <label for="sensitivity">Sensitivity</label>
-                <input type="range" id="sensitivity" min="0" max="255" value="150">
+                <label for="viz-mode">Visualization Mode</label>
+                <select id="viz-mode">
+                    <option value="grid">LED Grid (Classic)</option>
+                    <option value="bars" selected>Spectrum Bars</option>
+                    <option value="radial">Radial Circle</option>
+                    <option value="waveform">Waveform</option>
+                    <option value="particles">Particles</option>
+                    <option value="dna">DNA Helix</option>
+                </select>
             </div>
-            <div class="control-group">
-                <label for="grid-size">Grid Size</label>
-                <input type="range" id="grid-size" min="10" max="100" value="40">
-            </div>
+
+            <!-- Theme -->
             <div class="control-group">
                 <label for="theme">Color Theme</label>
                 <select id="theme">
                     <option value="rainbow">Rainbow</option>
-                    <option value="neon-blue">Neon Blue</option>
+                    <option value="neon" selected>Neon Cyan</option>
                     <option value="cyberpunk">Cyberpunk</option>
                     <option value="fire">Fire</option>
+                    <option value="aurora">Aurora Borealis</option>
+                    <option value="ocean">Deep Ocean</option>
                 </select>
             </div>
+
+            <!-- Sensitivity -->
+            <div class="control-group">
+                <label for="sensitivity">Sensitivity <span id="sens-val" class="range-val">75%</span></label>
+                <input type="range" id="sensitivity" min="0" max="100" value="75">
+            </div>
+
+            <!-- Smoothing -->
+            <div class="control-group">
+                <label for="smoothing">Smoothing <span id="smooth-val" class="range-val">80%</span></label>
+                <input type="range" id="smoothing" min="0" max="99" value="80">
+            </div>
+
+            <!-- Glow Intensity -->
+            <div class="control-group">
+                <label for="glow">Glow Intensity <span id="glow-val" class="range-val">60%</span></label>
+                <input type="range" id="glow" min="0" max="100" value="60">
+            </div>
+
+            <!-- Mirror Mode -->
+            <div class="control-group row">
+                <label for="mirror-toggle">Mirror Mode</label>
+                <label class="switch">
+                    <input type="checkbox" id="mirror-toggle">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <!-- Strobe Flash -->
+            <div class="control-group row">
+                <label for="strobe-toggle">Bass Strobe Flash</label>
+                <label class="switch">
+                    <input type="checkbox" id="strobe-toggle" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <audio id="audio-player" controls></audio>
+
+            <!-- Keyboard Shortcuts -->
+            <div class="shortcuts">
+                <span><kbd>F</kbd> Fullscreen</span>
+                <span><kbd>H</kbd> Hide Panel</span>
+                <span><kbd>M</kbd> Mic Toggle</span>
+                <span><kbd>1-6</kbd> Switch Mode</span>
+            </div>
         </div>
-        <audio id="audio-player" controls></audio>
     </div>
-    
-    <div id="led-wall"></div>
+
+    <!-- Canvas -->
+    <canvas id="visualizer"></canvas>
 
     <script src="app.js"></script>
 </body>

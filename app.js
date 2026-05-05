@@ -1,293 +1,492 @@
-const ledWall = document.getElementById('led-wall');
+// ═══════════════════════════════════════════════════════
+// STROBE LED WALL — Advanced Audio Visualizer Engine
+// ═══════════════════════════════════════════════════════
+
+// ─── DOM Elements ───
+const canvas = document.getElementById('visualizer');
+const ctx = canvas.getContext('2d');
 const audioUpload = document.getElementById('audio-upload');
 const micBtn = document.getElementById('mic-btn');
-const sysAudioBtn = document.getElementById('sys-audio-btn');
 const audioPlayer = document.getElementById('audio-player');
-const sensitivityInput = document.getElementById('sensitivity');
-const gridSizeInput = document.getElementById('grid-size');
+const vizModeSelect = document.getElementById('viz-mode');
 const themeSelect = document.getElementById('theme');
+const sensitivityInput = document.getElementById('sensitivity');
+const smoothingInput = document.getElementById('smoothing');
+const glowInput = document.getElementById('glow');
+const mirrorToggle = document.getElementById('mirror-toggle');
+const strobeToggle = document.getElementById('strobe-toggle');
+const togglePanel = document.getElementById('toggle-panel');
+const panelBody = document.getElementById('panel-body');
+const uiContainer = document.getElementById('ui-container');
+const dropOverlay = document.getElementById('drop-overlay');
+const bpmDisplay = document.getElementById('bpm-display');
+const fpsDisplay = document.getElementById('fps-display');
+const sensVal = document.getElementById('sens-val');
+const smoothVal = document.getElementById('smooth-val');
+const glowVal = document.getElementById('glow-val');
+const uploadLabel = document.getElementById('upload-label');
 
-let audioContext;
-let analyser;
-let source;
-let dataArray;
-let leds = [];
+// ─── Audio State ───
+let audioContext, analyser, source;
+let freqData, timeData;
 let isMicActive = false;
 let animationId;
 
-// Initialize Web Audio API
+// ─── Beat Detection ───
+let beatHistory = [];
+let lastBeatTime = 0;
+let bpmValue = 0;
+let strobeFlash = 0;
+
+// ─── Particles ───
+let particles = [];
+const MAX_PARTICLES = 600;
+
+// ─── FPS ───
+let frameCount = 0, lastFpsTime = performance.now();
+
+// ═══════════════════════════════════════════════════════
+// CANVAS RESIZE
+// ═══════════════════════════════════════════════════════
+function resizeCanvas() {
+    canvas.width = window.innerWidth * devicePixelRatio;
+    canvas.height = window.innerHeight * devicePixelRatio;
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// ═══════════════════════════════════════════════════════
+// AUDIO INITIALIZATION
+// ═══════════════════════════════════════════════════════
 function initAudio() {
     if (!audioContext) {
         audioContext = new (window.AudioContext || window.webkitAudioContext)();
         analyser = audioContext.createAnalyser();
-        analyser.fftSize = 256;
-        const bufferLength = analyser.frequencyBinCount;
-        dataArray = new Uint8Array(bufferLength);
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = smoothingInput.value / 100;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        timeData = new Uint8Array(analyser.frequencyBinCount);
     }
 }
 
-// Setup Grid
-function createGrid(size) {
-    ledWall.innerHTML = '';
-    leds = [];
-    
-    // Calculate columns and rows based on aspect ratio
-    const aspect = window.innerWidth / window.innerHeight;
-    const cols = size;
-    const rows = Math.floor(size / aspect);
-    
-    ledWall.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-    ledWall.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
-    
-    const totalLeds = cols * rows;
-    for (let i = 0; i < totalLeds; i++) {
-        const led = document.createElement('div');
-        led.className = 'led';
-        ledWall.appendChild(led);
-        leds.push({
-            element: led,
-            x: i % cols,
-            y: Math.floor(i / cols),
-            cols: cols,
-            rows: rows
-        });
-    }
-}
+// ═══════════════════════════════════════════════════════
+// AUDIO INPUT HANDLERS
+// ═══════════════════════════════════════════════════════
 
-// File Upload Handler
-audioUpload.addEventListener('change', function(e) {
+// File Upload
+audioUpload.addEventListener('change', (e) => {
     const file = e.target.files[0];
-    if (file) {
-        if (isMicActive) {
-            source.disconnect();
-            isMicActive = false;
-        }
-        initAudio();
-        
-        const url = URL.createObjectURL(file);
-        audioPlayer.src = url;
-        audioPlayer.style.display = 'block';
-        
-        if (source && source.mediaElement !== audioPlayer) {
-            source.disconnect();
-        }
-        
-        // Ensure we only create the media element source once per element
-        if (!audioPlayer.sourceNode) {
-            audioPlayer.sourceNode = audioContext.createMediaElementSource(audioPlayer);
-        }
-        source = audioPlayer.sourceNode;
-        source.connect(analyser);
-        analyser.connect(audioContext.destination);
-        
-        audioPlayer.play();
-        if(audioContext.state === 'suspended') {
-            audioContext.resume();
-        }
-        startAnimation();
-    }
-});
-
-// Microphone Handler
-micBtn.addEventListener('click', async () => {
-    if (isMicActive) {
-        stopAudioCapture();
-        return;
-    }
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        startAudioCapture(stream, micBtn, 'Mic Active');
-    } catch (err) {
-        console.error('Error accessing microphone:', err);
-        alert('Could not access microphone. Please ensure permissions are granted.');
-    }
-});
-
-// System Audio Handler
-sysAudioBtn.addEventListener('click', async () => {
-    if (isMicActive) {
-        stopAudioCapture();
-        return;
-    }
-    try {
-        // Request display media to capture system/tab audio
-        const stream = await navigator.mediaDevices.getDisplayMedia({
-            video: true, // Video is required to prompt the screen share dialog
-            audio: true
-        });
-        
-        // We only care about the audio track. We don't display the video.
-        startAudioCapture(stream, sysAudioBtn, 'System Audio Active');
-        
-        // Listen for user stopping sharing via the browser UI
-        stream.getVideoTracks()[0].addEventListener('ended', stopAudioCapture);
-        
-    } catch (err) {
-        console.error('Error accessing system audio:', err);
-        alert('Could not capture system audio. Ensure you select "Share Audio" in the dialog.');
-    }
-});
-
-function startAudioCapture(stream, activeBtn, btnText) {
+    if (!file) return;
+    if (isMicActive) stopMic();
     initAudio();
-    
-    if (source) source.disconnect();
-    audioPlayer.pause();
-    audioPlayer.style.display = 'none';
-    
-    source = audioContext.createMediaStreamSource(stream);
+    const url = URL.createObjectURL(file);
+    audioPlayer.src = url;
+    audioPlayer.style.display = 'block';
+    if (!audioPlayer._sourceNode) {
+        audioPlayer._sourceNode = audioContext.createMediaElementSource(audioPlayer);
+    }
+    source = audioPlayer._sourceNode;
     source.connect(analyser);
-    // Do NOT connect to destination to avoid echo/feedback loop
-    
-    isMicActive = true;
-    if(audioContext.state === 'suspended') {
-        audioContext.resume();
+    analyser.connect(audioContext.destination);
+    audioPlayer.play();
+    if (audioContext.state === 'suspended') audioContext.resume();
+    startLoop();
+    uploadLabel.textContent = file.name.substring(0, 18);
+});
+
+// Drag and Drop
+document.addEventListener('dragover', (e) => { e.preventDefault(); dropOverlay.classList.add('active'); });
+document.addEventListener('dragleave', (e) => { if (e.relatedTarget === null) dropOverlay.classList.remove('active'); });
+document.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropOverlay.classList.remove('active');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('audio')) {
+        const dt = new DataTransfer(); dt.items.add(file);
+        audioUpload.files = dt.files;
+        audioUpload.dispatchEvent(new Event('change'));
     }
-    startAnimation();
-    
-    // Reset buttons
-    micBtn.textContent = 'Microphone';
-    micBtn.style.background = 'linear-gradient(135deg, #00ffcc, #00b3ff)';
-    sysAudioBtn.textContent = 'System Audio';
-    sysAudioBtn.style.background = 'linear-gradient(135deg, #00ffcc, #00b3ff)';
-    
-    // Highlight active button
-    activeBtn.textContent = btnText + ' (Stop)';
-    activeBtn.style.background = 'linear-gradient(135deg, #ff0055, #ff0000)';
+});
+
+// Microphone
+micBtn.addEventListener('click', async () => {
+    if (isMicActive) { stopMic(); return; }
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        initAudio();
+        if (source) { try { source.disconnect(); } catch(e){} }
+        audioPlayer.pause(); audioPlayer.style.display = 'none';
+        source = audioContext.createMediaStreamSource(stream);
+        source.connect(analyser);
+        isMicActive = true;
+        if (audioContext.state === 'suspended') audioContext.resume();
+        startLoop();
+        micBtn.classList.add('active');
+        micBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="12" height="16" rx="1"/></svg> Stop';
+    } catch (err) {
+        alert('Microphone access denied. Grant permission and try again.');
+    }
+});
+
+function stopMic() {
+    if (source && source.mediaStream) source.mediaStream.getTracks().forEach(t => t.stop());
+    if (source) { try { source.disconnect(); } catch(e){} }
+    isMicActive = false;
+    micBtn.classList.remove('active');
+    micBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg> Microphone';
 }
 
-function stopAudioCapture() {
-    if(isMicActive && source) {
-        // Stop all tracks
-        source.mediaStream.getTracks().forEach(track => track.stop());
-        source.disconnect();
-        isMicActive = false;
-        
-        micBtn.textContent = 'Microphone';
-        micBtn.style.background = 'linear-gradient(135deg, #00ffcc, #00b3ff)';
-        sysAudioBtn.textContent = 'System Audio';
-        sysAudioBtn.style.background = 'linear-gradient(135deg, #00ffcc, #00b3ff)';
-        
-        cancelAnimationFrame(animationId);
-        // Reset LEDs
-        leds.forEach(led => {
-            led.element.style.backgroundColor = 'var(--led-off)';
-            led.element.style.boxShadow = 'none';
-        });
+// ═══════════════════════════════════════════════════════
+// COLOR THEMES
+// ═══════════════════════════════════════════════════════
+const THEMES = {
+    rainbow:  (t, i) => `hsl(${(t * 360 + i * 4) % 360}, 100%, ${50 + t * 20}%)`,
+    neon:     (t, i) => `hsl(${170 + t * 40}, 100%, ${40 + t * 30}%)`,
+    cyberpunk:(t, i) => t > 0.7 ? `hsl(300, 100%, ${t*60}%)` : `hsl(${180 + i*2}, 100%, ${t*50}%)`,
+    fire:     (t, i) => `hsl(${t * 50}, 100%, ${30 + t * 40}%)`,
+    aurora:   (t, i) => `hsl(${120 + t * 80 + Math.sin(i*0.1)*30}, 85%, ${30 + t * 35}%)`,
+    ocean:    (t, i) => `hsl(${200 + t * 40 + Math.sin(i*0.15)*20}, 90%, ${20 + t * 40}%)`
+};
+
+function getColor(t, i) { return (THEMES[themeSelect.value] || THEMES.neon)(t, i); }
+
+// ═══════════════════════════════════════════════════════
+// BEAT DETECTION
+// ═══════════════════════════════════════════════════════
+function detectBeat() {
+    const sensitivity = sensitivityInput.value / 100;
+    const threshold = 255 * (1 - sensitivity * 0.8);
+    // Average the first 8 bins (bass)
+    let bass = 0;
+    for (let i = 0; i < 8; i++) bass += freqData[i];
+    bass /= 8;
+
+    const now = performance.now();
+    if (bass > threshold && now - lastBeatTime > 200) {
+        // Record beat
+        if (lastBeatTime > 0) {
+            beatHistory.push(now - lastBeatTime);
+            if (beatHistory.length > 20) beatHistory.shift();
+            const avg = beatHistory.reduce((a, b) => a + b, 0) / beatHistory.length;
+            bpmValue = Math.round(60000 / avg);
+            if (bpmValue > 300 || bpmValue < 30) bpmValue = 0;
+        }
+        lastBeatTime = now;
+        if (strobeToggle.checked) strobeFlash = 1;
+        return true;
     }
+    return false;
 }
 
-function getColor(val, led, theme) {
-    // If value is too low, keep it off
-    if (val < 20) return 'var(--led-off)';
-    
-    // Normalize val (0 to 1) based on sensitivity
-    const sensitivity = parseInt(sensitivityInput.value);
-    let intensity = Math.min(val / (255 - sensitivity + 50), 1);
-    
-    // Strobe effect: if intensity is very high, max it out
-    if (val > parseInt(sensitivityInput.value)) {
-        intensity = 1;
-    } else {
-        // Smooth out lower values
-        intensity = intensity * 0.5;
+// ═══════════════════════════════════════════════════════
+// PARTICLE SYSTEM
+// ═══════════════════════════════════════════════════════
+class Particle {
+    constructor(x, y, angle, speed, size, hue) {
+        this.x = x; this.y = y;
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.size = size;
+        this.hue = hue;
+        this.life = 1;
+        this.decay = 0.008 + Math.random() * 0.015;
     }
-
-    if (intensity < 0.1) return 'var(--led-off)';
-
-    const distFromCenter = Math.sqrt(Math.pow((led.x - led.cols/2)/(led.cols/2), 2) + Math.pow((led.y - led.rows/2)/(led.rows/2), 2));
-    
-    let hue, sat, light;
-
-    switch(theme) {
-        case 'rainbow':
-            hue = (val + led.x * 5 + led.y * 5) % 360;
-            sat = '100%';
-            light = `${intensity * 60}%`;
-            break;
-        case 'neon-blue':
-            hue = 180 + (val / 255) * 60; // 180 to 240 (cyan to blue)
-            sat = '100%';
-            light = `${intensity * 60}%`;
-            break;
-        case 'cyberpunk':
-            // Magenta, Yellow, Cyan
-            hue = val > 200 ? 300 : (val > 100 ? 60 : 180);
-            sat = '100%';
-            light = `${intensity * 50}%`;
-            break;
-        case 'fire':
-            hue = (1 - distFromCenter) * 60 + (val/255)*20; // 0 to 60 (red to yellow)
-            sat = '100%';
-            light = `${intensity * 50}%`;
-            break;
-        default:
-            hue = 0; sat = '0%'; light = `${intensity * 100}%`;
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vx *= 0.99;
+        this.vy *= 0.99;
+        this.life -= this.decay;
     }
-
-    const color = `hsl(${hue}, ${sat}, ${light})`;
-    const glow = `0 0 ${intensity * 20}px ${color}`;
-    
-    return { color, glow };
-}
-
-function startAnimation() {
-    cancelAnimationFrame(animationId);
-    
-    function renderFrame() {
-        animationId = requestAnimationFrame(renderFrame);
-        analyser.getByteFrequencyData(dataArray);
-        
-        const theme = themeSelect.value;
-        const sensitivity = parseInt(sensitivityInput.value);
-        
-        // Map frequency data to grid
-        // dataArray has 128 bins. We map them to the grid.
-        
-        for (let i = 0; i < leds.length; i++) {
-            const led = leds[i];
-            
-            // Map the LED's X position to a frequency bin
-            // We focus more on the lower to mid frequencies for better visual impact
-            const binIndex = Math.floor((led.x / led.cols) * (dataArray.length * 0.6));
-            
-            // Combine with Y position for a 2D effect (lower rows = higher intensity)
-            const yFactor = 1 - (led.y / led.rows);
-            
-            let val = dataArray[binIndex] * yFactor;
-            
-            // Add global bass spike strobe effect to center
-            if (dataArray[0] > sensitivity) { // Bass is typically in the first few bins
-                val = Math.max(val, dataArray[0] * 0.8);
-            }
-
-            const style = getColor(val, led, theme);
-            
-            if (typeof style === 'string') {
-                led.element.style.backgroundColor = style;
-                led.element.style.boxShadow = 'none';
-            } else {
-                led.element.style.backgroundColor = style.color;
-                if (val > sensitivity) {
-                    led.element.style.boxShadow = style.glow;
-                } else {
-                    led.element.style.boxShadow = 'none';
-                }
-            }
+    draw(ctx) {
+        if (this.life <= 0) return;
+        const alpha = this.life * 0.8;
+        const glow = glowInput.value / 100;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size * this.life, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${this.hue}, 100%, 60%, ${alpha})`;
+        ctx.fill();
+        if (glow > 0.2) {
+            ctx.shadowColor = `hsla(${this.hue}, 100%, 60%, ${alpha * glow})`;
+            ctx.shadowBlur = this.size * 3 * glow;
+            ctx.fill();
+            ctx.shadowBlur = 0;
         }
     }
-    
-    renderFrame();
 }
 
-// Event Listeners for UI
-gridSizeInput.addEventListener('input', (e) => {
-    createGrid(parseInt(e.target.value));
+// ═══════════════════════════════════════════════════════
+// RENDER FUNCTIONS
+// ═══════════════════════════════════════════════════════
+const W = () => window.innerWidth;
+const H = () => window.innerHeight;
+
+function renderBars() {
+    const len = freqData.length;
+    const mirror = mirrorToggle.checked;
+    const barCount = mirror ? Math.floor(len / 2) : len;
+    const barW = W() / (mirror ? barCount * 2 : barCount);
+    const glow = glowInput.value / 100;
+
+    for (let i = 0; i < barCount; i++) {
+        const t = freqData[i] / 255;
+        const barH = t * H() * 0.85;
+        const color = getColor(t, i);
+        const x = mirror ? W() / 2 + i * barW : i * barW;
+        const y = H() - barH;
+
+        ctx.fillStyle = color;
+        if (glow > 0.1) { ctx.shadowColor = color; ctx.shadowBlur = 15 * glow * t; }
+        ctx.fillRect(x, y, barW - 1, barH);
+
+        if (mirror) {
+            const mx = W() / 2 - (i + 1) * barW;
+            ctx.fillRect(mx, y, barW - 1, barH);
+        }
+    }
+    ctx.shadowBlur = 0;
+}
+
+function renderRadial() {
+    const cx = W() / 2, cy = H() / 2;
+    const len = freqData.length;
+    const baseR = Math.min(W(), H()) * 0.15;
+    const maxR = Math.min(W(), H()) * 0.4;
+    const glow = glowInput.value / 100;
+
+    // Pulsing core
+    let bass = 0;
+    for (let i = 0; i < 8; i++) bass += freqData[i];
+    bass = bass / (8 * 255);
+    ctx.beginPath();
+    ctx.arc(cx, cy, baseR * (0.3 + bass * 0.7), 0, Math.PI * 2);
+    const coreColor = getColor(bass, 0);
+    ctx.fillStyle = coreColor;
+    if (glow > 0.1) { ctx.shadowColor = coreColor; ctx.shadowBlur = 40 * glow * bass; }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Radial bars
+    const step = (Math.PI * 2) / len;
+    for (let i = 0; i < len; i++) {
+        const t = freqData[i] / 255;
+        const angle = i * step - Math.PI / 2;
+        const r1 = baseR;
+        const r2 = baseR + t * (maxR - baseR);
+        const x1 = cx + Math.cos(angle) * r1;
+        const y1 = cy + Math.sin(angle) * r1;
+        const x2 = cx + Math.cos(angle) * r2;
+        const y2 = cy + Math.sin(angle) * r2;
+        const color = getColor(t, i);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        if (glow > 0.2 && t > 0.3) { ctx.shadowColor = color; ctx.shadowBlur = 8 * glow * t; }
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+}
+
+function renderWaveform() {
+    const glow = glowInput.value / 100;
+    const mirror = mirrorToggle.checked;
+    const sliceW = W() / timeData.length;
+
+    function drawWave(offset, flip) {
+        ctx.beginPath();
+        for (let i = 0; i < timeData.length; i++) {
+            const v = timeData[i] / 128.0;
+            const y = (v * H() / 2) * (flip ? -1 : 1) + H() / 2 + offset;
+            if (i === 0) ctx.moveTo(0, y); else ctx.lineTo(i * sliceW, y);
+        }
+        const color = getColor(0.6, 0);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        if (glow > 0.1) { ctx.shadowColor = color; ctx.shadowBlur = 12 * glow; }
+        ctx.stroke();
+    }
+    drawWave(0, false);
+    if (mirror) drawWave(0, true);
+    ctx.shadowBlur = 0;
+}
+
+function renderGrid() {
+    const cols = 40, gap = 2;
+    const cellW = W() / cols;
+    const rows = Math.ceil(H() / cellW);
+    const glow = glowInput.value / 100;
+    const sensitivity = sensitivityInput.value / 100;
+
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            const binIdx = Math.floor((x / cols) * freqData.length * 0.6);
+            const yFactor = 1 - (y / rows);
+            let val = (freqData[binIdx] / 255) * yFactor;
+            // Bass strobe
+            if (freqData[0] / 255 > (1 - sensitivity * 0.8)) val = Math.max(val, freqData[0] / 255 * 0.8);
+            if (val < 0.08) { continue; }
+            const color = getColor(val, x + y);
+            const px = x * cellW + gap / 2;
+            const py = y * cellW + gap / 2;
+            const size = cellW - gap;
+            ctx.fillStyle = color;
+            if (glow > 0.2 && val > 0.4) { ctx.shadowColor = color; ctx.shadowBlur = 10 * glow * val; }
+            ctx.fillRect(px, py, size, size);
+        }
+    }
+    ctx.shadowBlur = 0;
+}
+
+function renderParticles(isBeat) {
+    const cx = W() / 2, cy = H() / 2;
+    // Spawn on beat or from high frequencies
+    if (isBeat) {
+        const count = 30 + Math.floor(Math.random() * 30);
+        for (let i = 0; i < count && particles.length < MAX_PARTICLES; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 2 + Math.random() * 6;
+            const size = 2 + Math.random() * 5;
+            const hueBase = themeSelect.value === 'fire' ? Math.random() * 50 : themeSelect.value === 'ocean' ? 200 + Math.random() * 40 : Math.random() * 360;
+            particles.push(new Particle(cx, cy, angle, speed, size, hueBase));
+        }
+    }
+    // Ambient spawn from frequency
+    for (let i = 0; i < freqData.length; i += 16) {
+        const t = freqData[i] / 255;
+        if (t > 0.5 && particles.length < MAX_PARTICLES && Math.random() < 0.3) {
+            const angle = (i / freqData.length) * Math.PI * 2;
+            particles.push(new Particle(cx, cy, angle, t * 4, t * 4, (i / freqData.length) * 360));
+        }
+    }
+    // Update and draw
+    for (let i = particles.length - 1; i >= 0; i--) {
+        particles[i].update();
+        if (particles[i].life <= 0) { particles.splice(i, 1); continue; }
+        particles[i].draw(ctx);
+    }
+}
+
+function renderDNA() {
+    const glow = glowInput.value / 100;
+    const time = performance.now() * 0.001;
+    const cx = W() / 2;
+    const amplitude = Math.min(W(), H()) * 0.2;
+    const points = freqData.length;
+    const stepY = H() / points;
+
+    for (let i = 0; i < points; i++) {
+        const t = freqData[i] / 255;
+        const phase = (i / points) * Math.PI * 8 + time * 2;
+        const x1 = cx + Math.sin(phase) * amplitude * (0.5 + t * 0.5);
+        const x2 = cx - Math.sin(phase) * amplitude * (0.5 + t * 0.5);
+        const y = i * stepY;
+        const color1 = getColor(t, i);
+        const color2 = getColor(t, i + points);
+        const size = 2 + t * 4;
+
+        // Strand 1
+        ctx.beginPath(); ctx.arc(x1, y, size, 0, Math.PI * 2);
+        ctx.fillStyle = color1;
+        if (glow > 0.2 && t > 0.3) { ctx.shadowColor = color1; ctx.shadowBlur = 10 * glow * t; }
+        ctx.fill();
+        // Strand 2
+        ctx.beginPath(); ctx.arc(x2, y, size, 0, Math.PI * 2);
+        ctx.fillStyle = color2;
+        ctx.fill();
+        // Connecting rungs
+        if (i % 4 === 0 && t > 0.15) {
+            ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y);
+            ctx.strokeStyle = `hsla(0, 0%, 100%, ${t * 0.3})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+    }
+    ctx.shadowBlur = 0;
+}
+
+// ═══════════════════════════════════════════════════════
+// MAIN RENDER LOOP
+// ═══════════════════════════════════════════════════════
+function startLoop() {
+    cancelAnimationFrame(animationId);
+
+    function frame() {
+        animationId = requestAnimationFrame(frame);
+        if (!analyser) return;
+
+        analyser.getByteFrequencyData(freqData);
+        analyser.getByteTimeDomainData(timeData);
+
+        const w = W(), h = H();
+
+        // Trail / fade effect
+        ctx.fillStyle = `rgba(6, 6, 10, ${vizModeSelect.value === 'particles' ? 0.08 : 0.25})`;
+        ctx.fillRect(0, 0, w, h);
+
+        // Beat detection
+        const isBeat = detectBeat();
+
+        // Strobe flash overlay
+        if (strobeFlash > 0) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${strobeFlash * 0.15})`;
+            ctx.fillRect(0, 0, w, h);
+            strobeFlash *= 0.85;
+            if (strobeFlash < 0.01) strobeFlash = 0;
+        }
+
+        // Render based on mode
+        switch (vizModeSelect.value) {
+            case 'bars': renderBars(); break;
+            case 'radial': renderRadial(); break;
+            case 'waveform': renderWaveform(); break;
+            case 'grid': renderGrid(); break;
+            case 'particles': renderParticles(isBeat); break;
+            case 'dna': renderDNA(); break;
+        }
+
+        // FPS & BPM
+        frameCount++;
+        const now = performance.now();
+        if (now - lastFpsTime >= 1000) {
+            fpsDisplay.textContent = frameCount + ' FPS';
+            frameCount = 0;
+            lastFpsTime = now;
+        }
+        bpmDisplay.textContent = bpmValue > 0 ? bpmValue + ' BPM' : '— BPM';
+    }
+    frame();
+}
+
+// ═══════════════════════════════════════════════════════
+// UI EVENT LISTENERS
+// ═══════════════════════════════════════════════════════
+sensitivityInput.addEventListener('input', () => sensVal.textContent = sensitivityInput.value + '%');
+smoothingInput.addEventListener('input', () => {
+    smoothVal.textContent = smoothingInput.value + '%';
+    if (analyser) analyser.smoothingTimeConstant = smoothingInput.value / 100;
+});
+glowInput.addEventListener('input', () => glowVal.textContent = glowInput.value + '%');
+
+togglePanel.addEventListener('click', () => {
+    uiContainer.classList.toggle('collapsed');
+    togglePanel.textContent = uiContainer.classList.contains('collapsed') ? '▶' : '▼';
 });
 
-window.addEventListener('resize', () => {
-    createGrid(parseInt(gridSizeInput.value));
+// Keyboard Shortcuts
+document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    switch (e.key.toLowerCase()) {
+        case 'f': document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); break;
+        case 'h': uiContainer.classList.toggle('collapsed'); break;
+        case 'm': micBtn.click(); break;
+        case '1': vizModeSelect.value = 'grid'; break;
+        case '2': vizModeSelect.value = 'bars'; break;
+        case '3': vizModeSelect.value = 'radial'; break;
+        case '4': vizModeSelect.value = 'waveform'; break;
+        case '5': vizModeSelect.value = 'particles'; break;
+        case '6': vizModeSelect.value = 'dna'; break;
+    }
 });
-
-// Initial Setup
-createGrid(parseInt(gridSizeInput.value));

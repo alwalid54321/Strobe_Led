@@ -18,13 +18,14 @@ A high-performance, canvas-based audio visualizer with **6 stunning visualizatio
 
 ### 🎵 Audio Input
 - **File Upload** — drag & drop or click to upload any audio file
-- **Microphone** — captures ambient audio with echo/noise cancellation disabled for raw input
+- **Microphone** — captures ambient audio (echo/noise cancellation disabled for raw input)
+- **System Audio** — captures audio from any browser tab or system app (e.g. YouTube, Spotify). Uses `getDisplayMedia` with `preferCurrentTab` for a streamlined one-click experience. Just pick a tab and make sure "Share audio" is checked.
 
 ### 🎛️ Controls
-- **Sensitivity** — how intensely the visualizer reacts
-- **Smoothing** — fluid motion vs. snappy response
+- **Sensitivity** — how intensely the visualizer reacts to audio peaks
+- **Smoothing** — fluid motion vs. snappy/sharp response (default 50% for crisp visuals)
 - **Glow Intensity** — neon glow and bloom strength
-- **Mirror Mode** — symmetric visualization
+- **Mirror Mode** — symmetric visualization (bars, waveform)
 - **Bass Strobe Flash** — white flash overlay on bass hits
 
 ### 🎹 6 Color Themes
@@ -40,6 +41,7 @@ Rainbow · Neon Cyan · Cyberpunk · Fire · Aurora Borealis · Deep Ocean
 | `F` | Toggle fullscreen |
 | `H` | Hide/show control panel |
 | `M` | Toggle microphone |
+| `S` | Toggle system audio |
 | `1-6` | Switch visualization mode |
 
 ## 🚀 How to Run
@@ -51,12 +53,14 @@ npx serve -p 3000
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## 💡 Tips
-- For **YouTube / Spotify reactivity**: click Microphone and play audio through your speakers — the mic will pick it up naturally
-- Use **low smoothing** for EDM/electronic music and **high smoothing** for ambient/chill tracks
-- **Drag and drop** an audio file directly onto the page to load it instantly
+- For **YouTube / Spotify reactivity**: click **System** and select the tab playing audio. Make sure to check "Share audio" in the dialog.
+- Alternatively, click **Mic** and play audio through your speakers — the mic picks it up naturally.
+- Use **low smoothing** for EDM/electronic music and **high smoothing** for ambient/chill tracks.
+- **Drag and drop** an audio file directly onto the page to load it instantly.
 
 ## 🛠️ Tech Stack
-- HTML5 Canvas API (2D rendering)
-- Web Audio API (AnalyserNode, frequency/time-domain analysis)
+- HTML5 Canvas API (2D rendering at 60fps)
+- Web Audio API (AnalyserNode, 1024 FFT, frequency + time-domain analysis)
+- `getDisplayMedia` with `preferCurrentTab` for system audio capture
 - Vanilla CSS3 (glassmorphism, custom range sliders, toggle switches)
-- Zero dependencies
+- Zero external dependencies

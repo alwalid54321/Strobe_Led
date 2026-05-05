@@ -36,13 +36,17 @@
                 <label>Audio Source</label>
                 <div class="btn-row">
                     <label for="audio-upload" class="file-btn" id="upload-label">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                        Upload File
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        File
                     </label>
                     <input type="file" id="audio-upload" accept="audio/*" hidden>
                     <button id="mic-btn">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-                        Microphone
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                        Mic
+                    </button>
+                    <button id="sys-audio-btn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                        System
                     </button>
                 </div>
             </div>
@@ -81,8 +85,8 @@
 
             <!-- Smoothing -->
             <div class="control-group">
-                <label for="smoothing">Smoothing <span id="smooth-val" class="range-val">80%</span></label>
-                <input type="range" id="smoothing" min="0" max="99" value="80">
+                <label for="smoothing">Smoothing <span id="smooth-val" class="range-val">50%</span></label>
+                <input type="range" id="smoothing" min="0" max="99" value="50">
             </div>
 
             <!-- Glow Intensity -->
@@ -116,6 +120,7 @@
                 <span><kbd>F</kbd> Fullscreen</span>
                 <span><kbd>H</kbd> Hide Panel</span>
                 <span><kbd>M</kbd> Mic Toggle</span>
+                <span><kbd>S</kbd> System Audio</span>
                 <span><kbd>1-6</kbd> Switch Mode</span>
             </div>
         </div>

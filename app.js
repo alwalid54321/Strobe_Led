@@ -7,6 +7,7 @@ const canvas = document.getElementById('visualizer');
 const ctx = canvas.getContext('2d');
 const audioUpload = document.getElementById('audio-upload');
 const micBtn = document.getElementById('mic-btn');
+const sysAudioBtn = document.getElementById('sys-audio-btn');
 const audioPlayer = document.getElementById('audio-player');
 const vizModeSelect = document.getElementById('viz-mode');
 const themeSelect = document.getElementById('theme');
@@ -63,8 +64,10 @@ function initAudio() {
     if (!audioContext) {
         audioContext = new (window.AudioContext || window.webkitAudioContext)();
         analyser = audioContext.createAnalyser();
-        analyser.fftSize = 512;
+        analyser.fftSize = 1024;
         analyser.smoothingTimeConstant = smoothingInput.value / 100;
+        analyser.minDecibels = -90;
+        analyser.maxDecibels = -10;
         freqData = new Uint8Array(analyser.frequencyBinCount);
         timeData = new Uint8Array(analyser.frequencyBinCount);
     }
@@ -134,8 +137,46 @@ function stopMic() {
     if (source) { try { source.disconnect(); } catch(e){} }
     isMicActive = false;
     micBtn.classList.remove('active');
-    micBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg> Microphone';
+    sysAudioBtn.classList.remove('active');
+    micBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg> Mic';
+    sysAudioBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg> System';
 }
+
+// System Audio (Tab/Device audio via screen share)
+sysAudioBtn.addEventListener('click', async () => {
+    if (isMicActive) { stopMic(); return; }
+    try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+            video: { width: 1, height: 1, frameRate: 1 },
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+            preferCurrentTab: true,
+            selfBrowserSurface: 'include',
+            systemAudio: 'include'
+        });
+        // Check if audio track exists
+        if (stream.getAudioTracks().length === 0) {
+            stream.getTracks().forEach(t => t.stop());
+            alert('No audio track captured. Make sure you check "Share audio" in the dialog.');
+            return;
+        }
+        // Stop the video track immediately — we only need audio
+        stream.getVideoTracks().forEach(t => t.stop());
+        initAudio();
+        if (source) { try { source.disconnect(); } catch(e){} }
+        audioPlayer.pause(); audioPlayer.style.display = 'none';
+        source = audioContext.createMediaStreamSource(stream);
+        source.connect(analyser);
+        isMicActive = true;
+        if (audioContext.state === 'suspended') audioContext.resume();
+        startLoop();
+        sysAudioBtn.classList.add('active');
+        sysAudioBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="12" height="16" rx="1"/></svg> Stop';
+        // Auto-stop when user ends sharing from browser chrome
+        stream.getAudioTracks()[0].addEventListener('ended', stopMic);
+    } catch (err) {
+        console.error('System audio error:', err);
+    }
+});
 
 // ═══════════════════════════════════════════════════════
 // COLOR THEMES
@@ -422,8 +463,8 @@ function startLoop() {
 
         const w = W(), h = H();
 
-        // Trail / fade effect
-        ctx.fillStyle = `rgba(6, 6, 10, ${vizModeSelect.value === 'particles' ? 0.08 : 0.25})`;
+        // Trail / fade effect — sharper with faster clear
+        ctx.fillStyle = `rgba(6, 6, 10, ${vizModeSelect.value === 'particles' ? 0.12 : 0.4})`;
         ctx.fillRect(0, 0, w, h);
 
         // Beat detection
@@ -482,6 +523,7 @@ document.addEventListener('keydown', (e) => {
         case 'f': document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); break;
         case 'h': uiContainer.classList.toggle('collapsed'); break;
         case 'm': micBtn.click(); break;
+        case 's': sysAudioBtn.click(); break;
         case '1': vizModeSelect.value = 'grid'; break;
         case '2': vizModeSelect.value = 'bars'; break;
         case '3': vizModeSelect.value = 'radial'; break;

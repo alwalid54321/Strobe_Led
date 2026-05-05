@@ -1,6 +1,7 @@
 // ═══════════════════════════════════════════════════════
 // STROBE LED WALL — Advanced Audio Visualizer Engine
 // ═══════════════════════════════════════════════════════
+const isElectron = typeof window.electronAPI !== 'undefined';
 
 // ─── DOM Elements ───
 const canvas = document.getElementById('visualizer');
@@ -142,25 +143,48 @@ function stopMic() {
     sysAudioBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg> System';
 }
 
-// System Audio (Tab/Device audio via screen share)
+// System Audio — uses Electron desktopCapturer (no dialog!) or falls back to getDisplayMedia
 sysAudioBtn.addEventListener('click', async () => {
     if (isMicActive) { stopMic(); return; }
     try {
-        const stream = await navigator.mediaDevices.getDisplayMedia({
-            video: { width: 1, height: 1, frameRate: 1 },
-            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-            preferCurrentTab: true,
-            selfBrowserSurface: 'include',
-            systemAudio: 'include'
-        });
-        // Check if audio track exists
-        if (stream.getAudioTracks().length === 0) {
-            stream.getTracks().forEach(t => t.stop());
-            alert('No audio track captured. Make sure you check "Share audio" in the dialog.');
-            return;
+        let stream;
+        if (isElectron) {
+            // Electron path: capture system audio with ZERO dialogs
+            const sourceId = await window.electronAPI.getSystemAudioSource();
+            if (!sourceId) { alert('Could not find a screen source for audio capture.'); return; }
+            stream = await navigator.mediaDevices.getUserMedia({
+                audio: {
+                    mandatory: {
+                        chromeMediaSource: 'desktop'
+                    }
+                },
+                video: {
+                    mandatory: {
+                        chromeMediaSource: 'desktop',
+                        maxWidth: 1,
+                        maxHeight: 1,
+                        maxFrameRate: 1
+                    }
+                }
+            });
+            // Drop the video track — we only need audio
+            stream.getVideoTracks().forEach(t => t.stop());
+        } else {
+            // Browser fallback: getDisplayMedia (requires dialog)
+            stream = await navigator.mediaDevices.getDisplayMedia({
+                video: { width: 1, height: 1, frameRate: 1 },
+                audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+                preferCurrentTab: true,
+                selfBrowserSurface: 'include',
+                systemAudio: 'include'
+            });
+            if (stream.getAudioTracks().length === 0) {
+                stream.getTracks().forEach(t => t.stop());
+                alert('No audio captured. Make sure you check "Share audio" in the dialog.');
+                return;
+            }
+            stream.getVideoTracks().forEach(t => t.stop());
         }
-        // Stop the video track immediately — we only need audio
-        stream.getVideoTracks().forEach(t => t.stop());
         initAudio();
         if (source) { try { source.disconnect(); } catch(e){} }
         audioPlayer.pause(); audioPlayer.style.display = 'none';
@@ -171,10 +195,9 @@ sysAudioBtn.addEventListener('click', async () => {
         startLoop();
         sysAudioBtn.classList.add('active');
         sysAudioBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="12" height="16" rx="1"/></svg> Stop';
-        // Auto-stop when user ends sharing from browser chrome
-        stream.getAudioTracks()[0].addEventListener('ended', stopMic);
     } catch (err) {
         console.error('System audio error:', err);
+        if (!isElectron) alert('Could not capture system audio. Ensure you select "Share audio" in the dialog.');
     }
 });
 
@@ -520,7 +543,6 @@ togglePanel.addEventListener('click', () => {
 document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     switch (e.key.toLowerCase()) {
-        case 'f': document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); break;
         case 'h': uiContainer.classList.toggle('collapsed'); break;
         case 'm': micBtn.click(); break;
         case 's': sysAudioBtn.click(); break;
@@ -532,3 +554,33 @@ document.addEventListener('keydown', (e) => {
         case '6': vizModeSelect.value = 'dna'; break;
     }
 });
+
+// ═══════════════════════════════════════════════════════
+// ELECTRON WINDOW CONTROLS
+// ═══════════════════════════════════════════════════════
+if (isElectron) {
+    const pinBtn = document.getElementById('pin-btn');
+    const minBtn = document.getElementById('min-btn');
+    const maxBtn = document.getElementById('max-btn');
+    const closeBtn = document.getElementById('close-btn');
+
+    minBtn.addEventListener('click', () => window.electronAPI.minimizeWindow());
+    maxBtn.addEventListener('click', async () => {
+        const isMax = await window.electronAPI.maximizeWindow();
+        maxBtn.textContent = isMax ? '❐' : '□';
+    });
+    closeBtn.addEventListener('click', () => window.electronAPI.closeWindow());
+    pinBtn.addEventListener('click', async () => {
+        const isOnTop = await window.electronAPI.toggleAlwaysOnTop();
+        pinBtn.classList.toggle('pinned', isOnTop);
+    });
+
+    // Listen for global hotkey always-on-top changes
+    window.electronAPI.onAlwaysOnTopChanged((isOnTop) => {
+        pinBtn.classList.toggle('pinned', isOnTop);
+    });
+} else {
+    // Hide title bar in browser mode
+    const titleBar = document.getElementById('title-bar');
+    if (titleBar) titleBar.style.display = 'none';
+}

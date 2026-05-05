@@ -25,6 +25,59 @@ body {
     user-select: none;
 }
 
+/* ─── Custom Title Bar ─── */
+#title-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 32px;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+.title-bar-drag {
+    flex: 1;
+    height: 100%;
+    -webkit-app-region: drag;
+}
+.title-bar-controls {
+    display: flex;
+    -webkit-app-region: no-drag;
+}
+.tb-btn {
+    width: 46px;
+    height: 32px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, color 0.15s;
+    border-radius: 0;
+    padding: 0;
+    letter-spacing: 0;
+    text-transform: none;
+}
+.tb-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: white;
+    box-shadow: none;
+    transform: none;
+}
+.tb-btn.close:hover {
+    background: var(--danger);
+    color: white;
+}
+.tb-btn.pinned {
+    color: var(--accent);
+    text-shadow: 0 0 8px var(--accent);
+}
+
 /* ─── Canvas ─── */
 #visualizer {
     position: fixed;
